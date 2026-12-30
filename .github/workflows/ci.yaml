@@ -1,0 +1,13 @@
+name: Go Web App CI
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Welcome
+        run: echo "Starting Go Web App CI"
