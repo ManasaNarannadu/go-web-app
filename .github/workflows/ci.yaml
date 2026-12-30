@@ -1,13 +1,70 @@
 name: Go Web App CI
 
-on:
+'on':
   push:
+    branches:
+      - main
+  pull_request:
     branches:
       - main
 
 jobs:
-  build:
+  build-and-push:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Welcome
-        run: echo "Starting Go Web App CI"
+      # 1. Checkout source code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Setup Go
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # 3. Download dependencies
+      - name: Download dependencies
+        run: go mod download
+
+      # 4. Run unit tests
+      - name: Run tests
+        run: go test ./...
+
+      # 5. Code quality check
+      - name: Run Go Vet
+        run: go vet ./...
+
+      # 6. Build Go application
+      - name: Build application
+        run: go build ./...
+
+      # 7. Build Docker image
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/go-web-app:${{ github.sha }} .
+
+      # 8. Scan Docker image
+      - name: Scan Docker image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/go-web-app:${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+
+      # 9. Docker Hub login
+      - name: Login to Docker Hub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 10. Push Docker image
+      - name: Push Docker image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/go-web-app:${{ github.sha }}
