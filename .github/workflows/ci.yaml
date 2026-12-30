@@ -59,3 +59,29 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/go-web-app:${{ github.sha }}
+
+      # 11. Automate CD - Update GitOps Repository
+      - name: Update GitOps Repository
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          git clone https://github.com/ManasaNarannadu/go-web-app-gitops.git
+          cd go-web-app-gitops
+
+          git remote set-url origin https://x-access-token:${GITOPS_TOKEN}@github.com/ManasaNarannadu/go-web-app-gitops.git
+
+          sed -i "s|image: manasanarannadu/go-web-app:.*|image: manasanarannadu/go-web-app:${IMAGE_TAG}|" kubernetes/deployment.yaml
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add kubernetes/deployment.yaml
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Update Go web app image to ${IMAGE_TAG}"
+            git push
+          fi
